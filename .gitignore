@@ -28,3 +28,4 @@ Snakefile.local
 metadata/
 *.csv
 .env
+benchmarks/
