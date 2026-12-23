@@ -142,6 +142,8 @@ rule fastqc:
         r1_zip = f"fastqc/{{sample}}_r1_fastqc.zip",
         r2_html = f"fastqc/{{sample}}_r2_fastqc.html",
         r2_zip = f"fastqc/{{sample}}_r2_fastqc.zip"
+    benchmark:
+        "benchmarks/fastqc/{sample}.tsv"
     threads: 2
     resources:
         mem_mb = 4000,
@@ -163,6 +165,8 @@ rule multiqc:
         expand(f"fastqc/{{sample}}_r2_fastqc.html", sample=SAMPLES)
     output:
         report = f"{OUTPUT_DIR}/multiqc_report.html"
+    benchmark:
+        "benchmarks/multiqc/multiqc.tsv"
     threads: 2
     resources:
         mem_mb = 4000,
@@ -187,6 +191,8 @@ rule cellranger_count:
         filtered_matrix_dir = directory(f"{OUTPUT_DIR}/cellranger/{{sample}}/outs/filtered_feature_bc_matrix"),
         bam_file = f"{OUTPUT_DIR}/cellranger/{{sample}}/outs/possorted_genome_bam.bam",
         molecule_info = f"{OUTPUT_DIR}/cellranger/{{sample}}/outs/molecule_info.h5"
+    benchmark:
+        "benchmarks/cellranger_count/{sample}.tsv"
     params:
         output_dir = OUTPUT_DIR,
         localcores = config["params"]["localcores"],
@@ -228,6 +234,8 @@ rule multi_sample_summary:
         metrics_summaries = expand(f"{OUTPUT_DIR}/cellranger/{{sample}}/outs/metrics_summary.csv", sample=SAMPLES)
     output:
         summary = f"{OUTPUT_DIR}/multi_sample_summary.csv"
+    benchmark:
+        "benchmarks/multi_sample_summary/multi_sample_summary.tsv"
     params:
         script = "src/filter_cellranger_out.py",
         mt_thresh = config.get('mt_thresh', 5),
@@ -320,6 +328,8 @@ rule prep_cellranger_aggr_csv:
         expand(f"{OUTPUT_DIR}/cellranger/{{sample}}/outs/filtered_feature_bc_matrix.h5", sample=SAMPLES)
     output:
         f"{OUTPUT_DIR}/cellranger_aggr/aggr.csv"
+    benchmark:
+        "benchmarks/prep_cellranger_aggr_csv/prep_cellranger_aggr_csv.tsv"
     params:
         script="src/prep_cellranger_aggr.sh",
         agg_id = config.get("cellranger_aggr_id", "FilaE"),
@@ -344,6 +354,8 @@ rule run_cellranger_aggr:
         csv=f"{OUTPUT_DIR}/cellranger_aggr/aggr.csv"
     output:
         f"{OUTPUT_DIR}/cellranger_aggr/outs/aggregation_complete.txt"
+    benchmark:
+        "benchmarks/run_cellranger_aggr/run_cellranger_aggr.tsv"
     params:
         sub_script="src/run_cellranger_aggr.sub",
         agg_id = config.get("cellranger_aggr_id", "GreiS"),
@@ -376,6 +388,8 @@ rule collect_web_summaries:
         web_summaries = expand(f"{OUTPUT_DIR}/cellranger/{{sample}}/outs/web_summary.html", sample=SAMPLES)
     output:
         directory(f"{OUTPUT_DIR}/web_summaries")
+    benchmark:
+        "benchmarks/collect_web_summaries/collect_web_summaries.tsv"
     params:
         outdir = f"{OUTPUT_DIR}/web_summaries"
     run:
@@ -407,6 +421,8 @@ rule tenx_scvi_integration:
        filtered_matrix_dirs = expand(f"{OUTPUT_DIR}/cellranger/{{sample}}/outs/filtered_feature_bc_matrix", sample=FILTERED_SAMPLES)
     output:
         integration_results = f"{OUTPUT_DIR}/scanpy/combined_scvi_integrated.h5ad"
+    benchmark:
+        "benchmarks/tenx_scvi_integration/tenx_scvi_integration.tsv"
     conda: "scvi-tools"
     params:
         script = "src/tenx_scvi_integration.py",
@@ -441,6 +457,8 @@ rule tenx_harmony_integration:
     output:
         combined_adata = f"{OUTPUT_DIR}/scanpy/combined.h5ad",
         integration_results = f"{OUTPUT_DIR}/scanpy/combined_harmony_integrated.h5ad"
+    benchmark:
+        "benchmarks/tenx_harmony_integration/tenx_harmony_integration.tsv"
     conda: "scvi-tools"
     params:
         script = "src/tenx_harmony_integration.py",
@@ -477,6 +495,8 @@ rule tenx_harmony_integration_r:
         seurat_obj = f"{OUTPUT_DIR}/seurat/tenx_comb_harmony_integrated.rds",
         embeddings = f"{OUTPUT_DIR}/seurat/tenx_comb_harmony_embeddings.csv",
         plots = f"{OUTPUT_DIR}/seurat/tenx_comb_harmony_plots.pdf"
+    benchmark:
+        "benchmarks/tenx_harmony_integration_r/tenx_harmony_integration_r.tsv"
     params:
         script = "src/tenx_harmony_integration.R",
         min_genes = config.get("min_genes", 200),
@@ -520,6 +540,8 @@ rule tenx_harmony_notebook:
        integration_results = f"{OUTPUT_DIR}/scanpy/combined_harmony_integrated.h5ad"
     output:
         integration_notebook = f"{OUTPUT_DIR}/scanpy/inspect_integrated_anndata_combined.ipynb"
+    benchmark:
+        "benchmarks/tenx_harmony_notebook/tenx_harmony_notebook.tsv"
     conda: "scvi-tools"
     params:
         script = "src/submit_harmony_integration.sh",
@@ -552,6 +574,8 @@ rule save_raw_adata:
     output:
         adata = f"{OUTPUT_DIR}/scanpy/combined_harmony_integrated_data.h5ad",
         scale_data_adata = f"{OUTPUT_DIR}/scanpy/combined_harmony_integrated_scale_data.h5ad"
+    benchmark:
+        "benchmarks/save_raw_adata/save_raw_adata.tsv"
     threads: 20
     params:
         script = "src/save_raw_adata.py"
@@ -571,6 +595,8 @@ rule prepare_cellsweep_input:
         raw_h5 = f"{OUTPUT_DIR}/cellranger/{{sample}}/outs/raw_feature_bc_matrix.h5"
     output:
         adata_in = f"{OUTPUT_DIR}/scanpy/cellsweep/{{sample}}_raw_input.h5ad"
+    benchmark:
+        "benchmarks/prepare_cellsweep_input/{sample}.tsv"
     params:
         script = "src/cellranger_raw_h5_to_h5ad.py"
     threads: config.get("cellsweep", {}).get("prep_threads", 4)
@@ -594,6 +620,8 @@ rule cellsweep_denoise_count_matrix:
         adata = f"{OUTPUT_DIR}/scanpy/cellsweep/{{sample}}_raw_input.h5ad"
     output:
         adata_out = f"{OUTPUT_DIR}/scanpy/cellsweep/{{sample}}_raw_cellsweep.h5ad"
+    benchmark:
+        "benchmarks/cellsweep_denoise_count_matrix/{sample}.tsv"
     params:
         expected_cells_arg = (
             f"--expected_cells {config.get('cellsweep', {}).get('expected_cells')}"
@@ -629,6 +657,8 @@ rule convert_harmony_integrated_h5ad_to_rds:
         adata = f"{OUTPUT_DIR}/scanpy/combined_harmony_integrated_data.h5ad"
     output:
         rds = f"{OUTPUT_DIR}/scanpy/combined_harmony_integrated.rds"
+    benchmark:
+        "benchmarks/convert_harmony_integrated_h5ad_to_rds/convert_harmony_integrated_h5ad_to_rds.tsv"
     params:
         script = "src/convert_h5ad_to_seurat.R",
         container = "/dfs9/ucightf-lab/kstachel/singularity_containers/r_seurat_anndataR.sif"
@@ -652,6 +682,8 @@ rule build_seurat5shiny:
     output:
         shiny_dir = directory(f"{OUTPUT_DIR}/Seurat5Shiny/{PROJECT_DIR_NAME}"),
         rds = f"{OUTPUT_DIR}/Seurat5Shiny/{PROJECT_DIR_NAME}/seurat5.rds"
+    benchmark:
+        "benchmarks/build_seurat5shiny/build_seurat5shiny.tsv"
     params:
         app_title = config.get("shiny_app", {}).get("title", PROJECT_DIR_NAME),
         r_script = "src/seurat_scale_data.R",
@@ -679,6 +711,8 @@ rule plot_filtering_timeline:
         matrix = f"{OUTPUT_DIR}/cellranger/{{sample}}/outs/filtered_feature_bc_matrix.h5"
     output:
         png = f"{OUTPUT_DIR}/qc/filtering_timeline/{{sample}}.png"
+    benchmark:
+        "benchmarks/plot_filtering_timeline/{sample}.tsv"
     params:
         script = "src/plot_filtering_timeline.py",
         batch_key = config.get("batch_key", "batch"),
@@ -708,6 +742,8 @@ rule loompy:
         folder = f"{OUTPUT_DIR}/cellranger/{{sample}}"
     output:
         loom_file = f"{OUTPUT_DIR}/loom/{{sample}}.loom"
+    benchmark:
+        "benchmarks/loompy/{sample}.tsv"
     resources:
         mem_mb = 8000,  # 8GB for loompy
         cpus = 4,
@@ -723,6 +759,8 @@ rule seurat:
         script = "src/process_seurat.R"
     output:
         seu_path = f"{OUTPUT_DIR}/seurat/{{sample}}_seu.rds"
+    benchmark:
+        "benchmarks/seurat/{sample}.tsv"
     log:
         f"{OUTPUT_DIR}/logs/seurat_{{sample}}.log"
     threads: 4
@@ -737,6 +775,8 @@ rule seurat_embeddings:
         script = "src/save_seurat_embeddings.R"
     output:
         seurat_embeddings = f"{OUTPUT_DIR}/seurat/{{sample}}_embeddings.csv"
+    benchmark:
+        "benchmarks/seurat_embeddings/{sample}.tsv"
     log:
         f"{OUTPUT_DIR}/logs/seurat_{{sample}}_embeddings.log"
     threads: 2
@@ -749,6 +789,8 @@ rule velocyto:
         sample_folder = f"{OUTPUT_DIR}/{{sample}}"
     output:
         loom = f"{OUTPUT_DIR}/velocyto/{{sample}}.loom"
+    benchmark:
+        "benchmarks/velocyto/{sample}.tsv"
     threads: 4
     shell:
         """
@@ -765,6 +807,8 @@ rule scvelo:
         seurat_embeddings = f"{OUTPUT_DIR}/seurat/{{sample}}_embeddings.csv"
     output:
         scvelo_h5ad = f"{OUTPUT_DIR}/scanpy/{{sample}}_scvelo.h5ad"
+    benchmark:
+        "benchmarks/scvelo/{sample}.tsv"
     threads: 2
     shell:
         '''python src/compute_velocity.py {input.anndata_file} {input.loom_file} {input.seurat_embeddings}'''
@@ -775,6 +819,8 @@ rule cellbender:
         h5 = f"{OUTPUT_DIR}/cellranger/{{sample}}/outs/raw_feature_bc_matrix.h5"
     output:
         clean_h5 = f"{OUTPUT_DIR}/cellbender/{{sample}}_filtered.h5"
+    benchmark:
+        "benchmarks/cellbender/{sample}.tsv"
     conda:
         "envs/cellbender_env.yaml"
     threads: 8
@@ -801,6 +847,8 @@ rule scrublet:
         matrix = f"{OUTPUT_DIR}/cellranger/{{sample}}/outs/filtered_feature_bc_matrix.h5"
     output:
         doublets = f"{OUTPUT_DIR}/scrublet/{{sample}}_doublets.csv"
+    benchmark:
+        "benchmarks/scrublet/{sample}.tsv"
     threads: 2
     resources:
         mem_mb = 8000,
